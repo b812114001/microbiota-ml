@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>腸道菌相預測帕金森</title>
+<meta name="claude:search" content="機器學習期末報告網頁：用公開 16S 腸道菌相資料比較羅吉斯迴歸與隨機森林分辨帕金森氏症和健康對照的能力。開頭是結論與模型比較長條圖，接著是可以拉動 10 個菌屬豐度、即時看兩個模型預測的互動區，後面有資料、方法、結果表格、公式檢查與限制。開頭是深色顯微鏡視野，有立體的桿菌、球菌和螺旋菌緩慢漂動；內文白底、黃色重點色塊、藍橘兩色代表對照組與帕金森組。">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#ffffff,#101418);
+  --band:light-dark(#f4f5f6,#161b21);
+  --card:light-dark(#ffffff,#1c222a);
+  --ink:light-dark(#101418,#eef1f4);
+  --soft:light-dark(#4a5560,#a7b1bb);
+  --line:light-dark(#dde1e5,#2c343d);
+  --slate:light-dark(#5b6b7a,#8d9cab);
+  --track:light-dark(#e8ebee,#262d35);
+  --yellow:#ffd84a;
+  --yellow-ink:#101418;
+  --ctrl:light-dark(#1f6fd1,#4b9af0);
+  --pd:light-dark(#e2621f,#f08443);
+  --ok:light-dark(#0a7a2a,#3cc463);
+  --warn:light-dark(#a35d00,#e0a640);
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+body{margin:0;background:var(--bg);color:var(--ink);overflow-x:clip;
+  font:16px/1.65 "Manrope","Inter","PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+.band{padding-block:clamp(32px,5vw,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.band.alt{background:var(--band)}
+/* 每一段自己的底色和細菌顏色 */
+section.band,footer.band{position:relative;overflow:hidden}
+.band>canvas.bg{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;opacity:var(--bgop,.4)}
+.band>.wrap{position:relative}
+#predict{background:light-dark(#e6f6f1,#0d231f)}
+#data{background:light-dark(#eaf2fd,#0e1a2b)}
+#methods{background:light-dark(#f1edfb,#18142d)}
+#results{background:light-dark(#fff3ea,#23170f)}
+#check{background:light-dark(#fff8dc,#211c0a)}
+#limits{background:light-dark(#fdeef3,#25111a)}
+#versions{background:light-dark(#eef1f4,#151b21)}
+#charts{background:light-dark(#e7f6f8,#0b1f24)}
+#explore{background:light-dark(#f1f7e8,#131d0c)}
+#sources{background:light-dark(#f5f0e6,#1e1a12)}
+footer.band{background:#071217;color:#9fb6c2;--bgop:.9}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.08;margin:10px 0 16px;font-weight:800;letter-spacing:-.01em}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.15;margin:0 0 10px;font-weight:800}
+h3{font-size:18px;margin:32px 0 10px}
+p{margin:0 0 12px;max-width:70ch}
+.lede{font-size:clamp(16px,1.6vw,18px);color:var(--soft);max-width:62ch}
+.meta{font-size:14px;color:var(--slate)}
+.soft{color:var(--soft)}
+.note{font-size:14px;color:var(--soft);margin-top:10px}
+code{background:var(--card);padding:1px 6px;border-radius:5px;font-size:.9em;overflow-wrap:anywhere}
+pre{background:var(--card);border:1px solid var(--line);padding:14px 16px;border-radius:10px;overflow-x:auto;font-size:14px;margin:12px 0}
+a{color:var(--ctrl)}
+b.pd,.pd{color:var(--pd)} b.ctrl,.ctrl{color:var(--ctrl)}
+
+/* 首屏：深色顯微鏡視野 + 3D 細菌動畫 */
+.hero-band{position:relative;overflow:hidden;color:#f2f6f8;color-scheme:dark;
+  background:radial-gradient(120% 90% at 72% 40%,#173a45 0%,#0d2129 45%,#071217 100%);
+  padding-block:clamp(40px,7vw,96px)}
+.hero-band canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hero-band .wrap{position:relative}
+.hero-band .meta{color:#9fb6c2}
+.hero-band .lede{color:#c9d6dd}
+.hero-band h1{color:#ffffff;text-shadow:0 2px 24px rgba(0,0,0,.45)}
+.glass{background:rgba(7,18,23,.72);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:clamp(16px,2.5vw,24px);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.hero-band .trk{background:rgba(255,255,255,.12)}
+.hero-band .trk .fill{background:#7f97a8}
+.hero-band .trk .fill.hi{background:var(--yellow)}
+.hero-band .trk .tick{background:#ff8a4c}
+.hero-band .brow .lab small{color:#9fb6c2}
+.slab{box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.tilt{transform-style:preserve-3d;transition:transform .25s ease-out;will-change:transform}
+@media (prefers-reduced-motion:reduce){.tilt{transform:none!important}}
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
+@media (max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+.slab{background:var(--yellow);color:var(--yellow-ink);border-radius:18px;padding:clamp(18px,3vw,28px)}
+.slab .big{font-size:clamp(48px,8vw,84px);font-weight:800;line-height:1;letter-spacing:-.02em}
+.slab .cap{font-size:15px;margin-top:6px;max-width:34ch}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px}
+.fig .n{font-size:clamp(22px,3vw,30px);font-weight:800;line-height:1.1}
+.fig .l{font-size:13px;line-height:1.4}
+.chartcard h4{margin:0 0 4px;font-size:16px}
+.bars{display:grid;gap:12px;margin-top:14px}
+.brow{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 3.2em;gap:10px;align-items:center;font-size:14px}
+.brow .lab{line-height:1.3}
+.brow .lab small{display:block;color:var(--soft);font-size:13px}
+.trk{position:relative;height:22px;background:var(--track);border-radius:6px}
+.trk .fill{position:absolute;inset:0 auto 0 0;border-radius:6px;background:var(--slate)}
+.trk .fill.hi{background:var(--ink)}
+.trk .tick{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--pd)}
+.brow .v{font-variant-numeric:tabular-nums;font-weight:700;text-align:right}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--soft);margin-top:12px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+
+/* 導覽 */
+nav{border-block:1px solid var(--line);background:var(--bg)}
+@media (min-width:900px){nav{position:sticky;top:0;z-index:5}}
+.scroll{display:flex;gap:4px;overflow-x:auto;max-width:1240px;margin:0 auto;padding:8px max(5vw,16px);scrollbar-width:none}
+.scroll a{flex:none;color:var(--soft);text-decoration:none;font-size:14px;padding:8px 12px;border-radius:999px}
+.scroll a:hover,.scroll a:focus-visible{background:var(--band);color:var(--ink)}
+
+/* 互動預測 */
+.play{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start;margin-top:22px}
+@media (max-width:860px){.play{grid-template-columns:minmax(0,1fr)}}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--slate)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--ctrl);outline-offset:2px}
+.sliders{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 18px}
+.srow{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 5.6em;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.srow:last-child{border-bottom:0}
+.srow label{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow .val{text-align:right;font-variant-numeric:tabular-nums;font-size:14px;color:var(--soft)}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ink);background:transparent;cursor:pointer}
+@media (max-width:560px){.srow{grid-template-columns:minmax(0,1fr) auto;gap:0 10px;padding:8px 0 2px}.srow input{grid-column:1/-1;order:3}}
+.sample{min-height:24px;font-size:14px;color:var(--soft);margin-top:10px}
+.out{display:grid;gap:14px}
+@media (min-width:861px){.out{position:sticky;top:76px}}
+.res{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.res .m{font-size:14px;color:var(--soft)}
+.res .row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:4px 0 10px}
+.res .verdict{font-size:clamp(24px,3vw,30px);font-weight:800}
+.res .p{font-size:15px;color:var(--soft);font-variant-numeric:tabular-nums}
+.meter{position:relative;height:14px;border-radius:7px;background:var(--ctrl);overflow:hidden}
+.meter>div{position:absolute;inset:0 auto 0 0;background:var(--pd);transition:width .2s}
+.meter::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--bg)}
+.scale{display:flex;justify-content:space-between;font-size:13px;color:var(--soft);margin-top:4px}
+.agree{font-size:15px;padding:12px 16px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+
+/* 內文區 */
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:clamp(20px,3vw,40px)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:12px;margin:18px 0 22px}
+.facts div{border-top:3px solid var(--ink);padding-top:8px}
+.facts .n{font-size:clamp(28px,4vw,40px);font-weight:800;line-height:1.1}
+.facts .pd{color:var(--pd)} .facts .ctrl{color:var(--ctrl)}
+.facts .pdline{border-color:var(--pd)} .facts .ctrlline{border-color:var(--ctrl)}
+.facts .l{font-size:14px;color:var(--soft)}
+ul.plain{padding-left:1.2em;margin:0}
+ul.plain li{margin:8px 0}
+ol.steps{list-style:none;padding:0;margin:0;display:grid;gap:14px}
+ol.steps li{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px}
+ol.steps .no{width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:800;font-size:14px}
+ol.steps ul{margin:6px 0 0;padding-left:1.1em}
+.models{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin-top:8px}
+.models div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:15px}
+.models b{display:block}
+
+.scroll-x{overflow-x:auto;margin-top:6px}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--soft);font-weight:600;font-size:14px}
+td .sd{color:var(--soft);font-size:13px}
+td.best{background:var(--yellow);color:var(--yellow-ink);font-weight:800}
+@media (max-width:600px){table{font-size:13px}th,td{padding:7px 8px}}
+
+.imp{display:grid;gap:8px;margin-top:12px}
+.imp .brow{grid-template-columns:minmax(0,13em) minmax(0,1fr) 3em}
+.imp .trk{height:18px}
+@media (max-width:560px){.brow,.imp .brow{grid-template-columns:minmax(0,1fr) 3em}.brow .lab{grid-column:1/-1}}
+
+.check{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px;margin-top:14px}
+.check div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.check .st{font-size:22px;font-weight:800}
+.check .ok{color:var(--ok)} .check .warn{color:var(--warn)}
+.check dl{display:grid;grid-template-columns:auto auto;gap:4px 14px;margin:10px 0 0;font-size:14px}
+.check dt{color:var(--soft)} .check dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+
+.limits{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:16px}
+.limits div{border-top:3px solid var(--slate);padding-top:10px}
+.limits b{display:block;margin-bottom:4px}
+
+details{margin-top:22px;border:1px solid var(--line);border-radius:14px;padding:12px 18px;background:var(--card)}
+summary{cursor:pointer;font-weight:700;min-height:28px}
+footer{border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
+
+/* 圖表 */
+.ccard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.ccard h4{margin:0;font-size:16px}
+.ccard .m{font-size:13px;color:var(--soft)}
+.rocgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px;margin-top:14px}
+svg.chart{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y}
+svg.chart text{fill:var(--soft);font-size:12px;font-family:inherit}
+svg.chart .ax{stroke:var(--line);stroke-width:1}
+svg.chart .ref{stroke:var(--slate);stroke-width:1.5;stroke-dasharray:4 4}
+svg.chart .ghost{fill:none;stroke:var(--slate);stroke-opacity:.35;stroke-width:1.5}
+svg.chart .main{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+svg.chart .area{fill:var(--ink);fill-opacity:.07}
+svg.chart .hov{fill:var(--ink);stroke:var(--card);stroke-width:2}
+svg.chart .dot{fill:var(--slate);fill-opacity:.8;stroke:var(--card);stroke-width:2;pointer-events:none}
+svg.chart .hit{fill:transparent;cursor:default}
+svg.chart .hit:hover+.dot{fill:var(--ink);fill-opacity:1}
+svg.chart .mean{stroke:var(--ink);stroke-width:3;stroke-linecap:round}
+svg.chart .val{fill:var(--ink);font-weight:700}
+svg.chart .whisk{stroke:var(--ink);stroke-width:1.5}
+svg.chart .pt{fill:var(--slate);stroke:var(--card);stroke-width:2}
+svg.chart .pt.hi{fill:var(--ink)}
+svg.chart .lbl{fill:var(--ink);font-size:13px;font-weight:700}
+.cm{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:3px;margin-top:12px;font-size:13px}
+.cm div{padding:6px 8px;border-radius:6px;text-align:center;font-variant-numeric:tabular-nums}
+.cm .h{color:var(--soft);padding:4px 6px;display:grid;place-items:center}
+.cm .c b{display:block;font-size:18px;line-height:1.2}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.ccard.wide{overflow-x:auto}
+.ccard.wide svg.chart{min-width:560px}
+.tip{position:fixed;z-index:20;left:0;top:0;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.45;padding:6px 10px;border-radius:8px;max-width:270px;white-space:pre-line;opacity:0;transition:opacity .1s}
+.tip.on{opacity:1}
+:root{--s-pd:light-dark(#e2621f,#e76624);--s-ctrl:light-dark(#1f6fd1,#338ced)}
+svg.chart .g-pd{fill:var(--s-pd)} svg.chart .g-ctrl{fill:var(--s-ctrl)}
+svg.chart .pp{fill-opacity:.7;stroke:var(--card);stroke-width:.75}
+svg.chart .box{fill:none;stroke:var(--ink);stroke-width:1.5}
+svg.chart .med{stroke:var(--ink);stroke-width:3}
+svg.chart .jit{fill-opacity:.45;pointer-events:none}
+svg.chart .name{fill:var(--ink);font-size:12px}
+svg.chart .star{fill:var(--ink);font-weight:800;font-size:14px}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:14px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--soft);margin:4px 0 6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.legend .pd i{background:var(--s-pd)} .legend .ctrl i{background:var(--s-ctrl)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px;margin-top:12px}
+.stats div{border-top:3px solid var(--slate);padding-top:6px;font-size:13px;color:var(--soft)}
+.stats b{display:block;font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}
+.oofwrap{max-height:420px;overflow:auto;margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.oofwrap table thead th{position:sticky;top:0;background:var(--card)}
+td.wrong{color:var(--warn);font-weight:700}
+
+/* 資料來源 */
+.src{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:12px}
+.src li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;overflow-wrap:anywhere}
+.src .k{display:block;font-size:13px;color:var(--soft);margin-bottom:2px}
+</style>
+</head>
+<body>
+
+<header class="band hero-band">
+  <canvas id="microbes" aria-hidden="true"></canvas>
+  <div class="wrap hero">
+    <div>
+      <div class="meta">機器學習在微生物群落分析的應用 · 期末報告 · PD1 公開 16S 資料</div>
+      <h1>腸道菌相分得出帕金森氏症，但還不夠準</h1>
+      <p class="lede">只用糞便 16S 的屬層級相對豐度，我比較了五個模型。最好的 random forest（隨機森林）明顯贏過亂猜，可是健康對照仍有一半左右被判成帕金森。下面可以親手拉動 10 個菌屬，看模型怎麼判斷。</p>
+      <div class="slab tilt">
+        <div class="meta" style="color:inherit">交叉驗證最佳 AUC（RF-all）</div>
+        <div class="big" id="k-auc"></div>
+        <div class="figs">
+          <div class="fig"><div class="n" id="k-acc"></div><div class="l">準確率</div></div>
+          <div class="fig"><div class="n" id="k-base"></div><div class="l">全猜 PD 的準確率</div></div>
+          <div class="fig"><div class="n" id="k-spec"></div><div class="l">特異度（對照判對）</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="chartcard glass tilt">
+      <h4>五個模型的 AUC（ROC 曲線下面積）</h4>
+      <div class="meta">3 × 5-fold 交叉驗證平均；橘線 0.5 是亂猜的水準</div>
+      <div class="bars" id="hero-bars"></div>
+    </div>
+  </div>
+</header>
+
+<nav aria-label="章節"><div class="scroll">
+  <a href="#predict">互動預測</a><a href="#data">資料</a><a href="#explore">菌相概況</a><a href="#methods">方法</a><a href="#results">結果</a><a href="#charts">圖表</a>
+  <a href="#check">公式檢查</a><a href="#limits">限制</a><a href="#sources">資料來源</a><a href="#versions">重現與版本</a>
+</div></nav>
+
+<section class="band" id="predict">
+  <canvas class="bg" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <h2>拉動菌的豐度，看兩個模型怎麼判斷</h2>
+    <p class="soft">模型用訓練集 <span id="p-train"></span> 人訓練，在瀏覽器裡即時計算。拉桿採平方刻度，讓很小的豐度也調得到；右邊數字是相對豐度（%）。</p>
+    <div class="presets" role="group" aria-label="預設值">
+      <button id="pre-all" data-preset="median_all">全體中位數</button>
+      <button id="pre-pd" data-preset="median_pd">PD 組中位數</button>
+      <button id="pre-ctrl" data-preset="median_control">Control 組中位數</button>
+      <button id="pre-rand">隨機抽一位測試集的人</button>
+    </div>
+    <div class="sample" id="sample-note" aria-live="polite"></div>
+    <div class="play">
+      <div class="sliders" id="sliders"></div>
+      <div class="out" aria-live="polite">
+        <div class="res tilt">
+          <div class="m">Random forest（隨機森林）· 300 棵樹投票</div>
+          <div class="row"><div class="verdict" id="rf-verdict"></div><div class="p" id="rf-detail"></div></div>
+          <div class="meter"><div id="rf-bar"></div></div>
+          <div class="scale"><span class="ctrl">Control</span><span>0.5</span><span class="pd">PD</span></div>
+        </div>
+        <div class="res tilt">
+          <div class="m">Logistic regression（羅吉斯迴歸）· log10 豐度</div>
+          <div class="row"><div class="verdict" id="lr-verdict"></div><div class="p" id="lr-detail"></div></div>
+          <div class="meter"><div id="lr-bar"></div></div>
+          <div class="scale"><span class="ctrl">Control</span><span>0.5</span><span class="pd">PD</span></div>
+        </div>
+        <div class="agree" id="agree"></div>
+        <p class="note">這是課堂練習的模型，不能用來診斷。</p>
+      </div>
+    </div>
+    <details>
+      <summary>網頁裡的模型怎麼算（R → JavaScript）</summary>
+      <p><b>隨機森林：</b>用 R 的 <code>randomForest::getTree()</code> 把每棵樹存成「左子節點、右子節點、分割變數、分割點、葉節點類別」五個陣列。JavaScript 從根節點開始，若 <code>x[變數] ≤ 分割點</code> 走左邊、否則走右邊，走到葉節點就得到這棵樹的投票。PD 機率 = 投 PD 的樹數 ÷ 300，和 R 的 <code>predict(type = "prob")</code> 定義相同。</p>
+      <p><b>羅吉斯迴歸：</b></p>
+      <pre>z = b0 + Σ bi · log10(xi + 0.00001)
+P(PD) = 1 / (1 + e^(−z))</pre>
+      <div class="scroll-x"><table id="tbl-coef"></table></div>
+      <p class="note">係數為正表示該屬越多、模型越傾向判為 PD。10 個屬彼此相關，單一係數不能直接解讀成該屬的獨立效果。</p>
+    </details>
+  </div>
+</section>
+
+<section class="band" id="data">
+  <canvas class="bg" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <h2>資料：307 人，每人一份糞便樣品</h2>
+    <div class="facts">
+      <div><div class="n" id="t-n"></div><div class="l">樣品（每人 1 個）</div></div>
+      <div class="pdline"><div class="n pd" id="t-pd"></div><div class="l">帕金森 PD</div></div>
+      <div class="ctrlline"><div class="n ctrl" id="t-ctrl"></div><div class="l">健康對照 Control</div></div>
+      <div><div class="n" id="t-genus"></div><div class="l">屬（genus）特徵</div></div>
+    </div>
+    <div class="cols">
+      <ul class="plain">
+        <li><b>來源：</b>課程 GitHub repo <code>16s-microbiome-ml-practice</code> 的 <code>PD1_ml_table.csv</code>，原始研究為 Nishiwaki et al. 2020（PMID 32557853，BioProject PRJDB8639）。</li>
+        <li><b>特徵：</b><code>g__</code> 開頭的屬 relative abundance（相對豐度），每列加總約為 1；repo 已只保留至少 10% 樣品看得到的屬。</li>
+        <li><b>標籤：</b><code>Group</code> 欄，PD = 1、Control = 0。PD 佔 <span id="d-pdpct"></span>，所以「全部猜 PD」就有這個準確率，這是要打敗的 baseline（基準線）。</li>
+      </ul>
+      <ul class="plain">
+        <li><b>沒有用的欄位：</b><code>Sim_</code> 開頭的血液數值是 repo 模擬的，不是真實抽血結果，而且模擬時依分組平移過平均，加進去會讓模型看起來變準卻沒有生物意義。年齡、性別在這份資料也是模擬值，同樣不用。</li>
+        <li><b>PD2 沒有合併：</b>PD2 和 PD1 是同一批人的另一次定序，合併會讓同一個人同時出現在訓練集和測試集。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="explore">
+  <canvas class="bg" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <h2>菌相概況：兩組整體很像，差在一部分菌</h2>
+    <p class="lede" id="ex-lede"></p>
+
+    <h3>Alpha 多樣性：一個人的腸道裡有多少種菌</h3>
+    <p class="soft">每個樣品的定序深度不同（<span id="ex-depth"></span>），先用 rarefaction（稀釋抽樣）把每個樣品隨機抽到 <span id="ex-rare"></span> 條讀數，再算 Observed（看到幾種 OTU）和 Shannon index（同時考慮種類數和均勻度）。箱子是中間 50% 的人，粗線是中位數。</p>
+    <div class="legend"><span class="pd"><i></i>PD</span><span class="ctrl"><i></i>Control</span></div>
+    <div class="pair" id="alpha"></div>
+
+    <h3>Beta 多樣性：每個人的菌相彼此差多遠</h3>
+    <p class="soft">算出每兩個人之間的距離，再用 PCoA（主座標分析）壓成二維，點越近代表菌相越像。Bray-Curtis distance 看各 OTU 的豐度，Jaccard distance 只看有沒有出現。</p>
+    <div class="seg" role="group" aria-label="距離" id="seg-beta"></div>
+    <div class="legend"><span class="pd"><i></i>PD</span><span class="ctrl"><i></i>Control</span></div>
+    <div class="ccard"><svg class="chart" id="pcoa" role="img" aria-label="PCoA 散佈圖"></svg></div>
+    <div class="stats" id="beta-stats"></div>
+    <p id="beta-note" style="margin-top:12px"></p>
+
+    <h3>各階層的豐度比較</h3>
+    <p class="soft">選一個分類階層，看平均相對豐度最高的 10 個分類在兩組的平均。每個分類都做 Wilcoxon rank-sum test，同一層再用 Benjamini-Hochberg（BH）校正多重比較，得到 q 值；★ 表示 q &lt; 0.05。</p>
+    <div class="seg" role="group" aria-label="分類階層" id="seg-ab"></div>
+    <div class="legend"><span class="pd"><i></i>PD 平均</span><span class="ctrl"><i></i>Control 平均</span></div>
+    <div class="ccard wide"><svg class="chart" id="abund" role="img" aria-label="各分類的平均相對豐度"></svg></div>
+    <p id="ab-note" style="margin-top:12px"></p>
+    <details><summary>這一層 q 最小的 10 個分類</summary><div class="scroll-x"><table id="tbl-sig"></table></div></details>
+  </div>
+</section>
+
+<section class="band" id="methods">
+  <canvas class="bg" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <h2>方法：挑特徵也放進交叉驗證裡</h2>
+    <ol class="steps">
+      <li><span class="no">1</span><div><b>切分資料：</b>依 <code>SubjectID</code>，PD 和 Control 各自抽 30% 當測試集。種子 20261022 與 30% 比例同課程範例，另改為 stratified split（分層抽樣），讓兩組比例在訓練集和測試集一致。訓練 <span id="m-train"></span> 人、測試 <span id="m-test"></span> 人。</div></li>
+      <li><span class="no">2</span><div><b>挑特徵：</b>只在訓練資料上跑全部屬的隨機森林，依 Mean Decrease Gini（Gini 重要性）取前 10 個屬，避免 data leakage（資料洩漏）。</div></li>
+      <li><span class="no">3</span><div><b>log 轉換：</b>羅吉斯迴歸使用 <code>log10(豐度 + 0.00001)</code>。菌的豐度高度偏斜，取 log 後較接近線性；0.00001 是避免 log(0) 的 pseudocount（偽計數）。隨機森林只看大小順序，不需要轉換。</div></li>
+      <li><span class="no">4</span><div><b>五個模型：</b>
+        <div class="models">
+          <div><b>Baseline</b>永遠猜訓練集裡人數較多的 PD</div>
+          <div><b>LR-teacher</b>課程範例：變異最大的 8 個屬，原始豐度，羅吉斯迴歸</div>
+          <div><b>LR-top10</b>重要性前 10 個屬，log 轉換，羅吉斯迴歸</div>
+          <div><b>RF-all</b>全部 <span id="m-genus"></span> 個屬，隨機森林 500 棵樹</div>
+          <div><b>RF-top10</b>同樣 10 個屬，隨機森林 300 棵樹</div>
+        </div></div></li>
+      <li><span class="no">5</span><div><b>交叉驗證：</b>全部 307 人做 5-fold 分層交叉驗證，重複 3 次，共 <span id="m-folds"></span> 次。每一折都重新挑變異最大的屬和前 10 名重要的屬，所以挑特徵的步驟也被驗證到。</div></li>
+      <li><span class="no">6</span><div><b>指標：</b>機率 ≥ 0.5 判為 PD。看 accuracy（準確率）、balanced accuracy（平衡準確率）、sensitivity（敏感度，PD 抓到的比例）、specificity（特異度，Control 判對的比例）、AUC。PD 比 Control 多，只看準確率會高估，所以同時看平衡準確率和 AUC。</div></li>
+      <li><span class="no">7</span><div><b>分類階層比較：</b>另外把課程 repo 的 OTU 計數表彙總到門、綱、目、科、種（屬直接用主分析的表），一樣只留至少 10% 樣品看得到的分類，每一層用全部特徵的隨機森林、同一組 15 折交叉驗證比較。</div></li>
+      <li><span class="no">8</span><div><b>菌相概況：</b>用 R 套件 vegan，OTU 表先 rarefy 到最少的那個樣品的讀數，再算 alpha 多樣性（Observed、Shannon，Wilcoxon 檢定）和 beta 多樣性（Bray-Curtis、Jaccard，PCoA、PERMANOVA 999 次置換、betadisper）。各階層豐度用 Wilcoxon 檢定加 BH 校正。這部分是描述資料，不參與模型訓練。</div></li>
+    </ol>
+  </div>
+</section>
+
+<section class="band" id="results">
+  <canvas class="bg" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <h2>結果：隨機森林最好，取 log 的羅吉斯迴歸緊追在後</h2>
+    <p id="r-summary"></p>
+
+    <h3>交叉驗證（<span id="r-folds"></span> 次平均 ± 標準差）</h3>
+    <div class="scroll-x"><table id="tbl-cv"></table></div>
+    <p class="note">黃底為各指標最高者（不含 Baseline，它全部猜 PD，敏感度必然是 1）。</p>
+
+    <h3>70/30 測試集（<span id="r-ntest"></span> 人）</h3>
+    <div class="scroll-x"><table id="tbl-holdout"></table></div>
+    <p class="note">單一次切分的結果比交叉驗證好看一些，這正是需要交叉驗證的原因：測試集只有 92 人，切法不同就會差好幾個百分點。</p>
+
+    <div class="cols" style="margin-top:12px">
+      <div>
+        <h3>最重要的 15 個屬</h3>
+        <p class="soft">訓練集全部屬的隨機森林 Gini 重要性；深色 10 個是網頁模型使用的屬。</p>
+        <div class="imp" id="imp"></div>
+        <div class="key"><span><i style="background:var(--ink)"></i>網頁模型使用（前 10）</span><span><i style="background:var(--slate)"></i>第 11–15 名</span></div>
+      </div>
+      <div>
+        <h3>這 10 個屬在兩組的豐度</h3>
+        <div class="scroll-x"><table id="tbl-genus"></table></div>
+        <p class="note">中位數為全部 307 人的相對豐度（%）。p 值為 Wilcoxon rank-sum test（秩和檢定），只當描述用：這 10 個屬本來就是挑出來的，也沒做多重比較校正，不能當成獨立的發現。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="charts">
+  <canvas class="bg" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <h2>圖表：把模型的表現畫出來</h2>
+
+    <h3>ROC 曲線與混淆矩陣（70/30 測試集 <span id="ch-ntest"></span> 人）</h3>
+    <p class="soft">ROC curve（ROC 曲線）把判成 PD 的門檻從高調到低，畫出敏感度和 1 − 特異度，曲線越靠左上越好，對角虛線等於亂猜。灰線是另外三個模型，方便比較；滑鼠移到曲線上可以看每個門檻的數字。下面的 confusion matrix（混淆矩陣）用門檻 0.5，百分比是每一列（真實分組）裡的比例。</p>
+    <div class="rocgrid" id="roc"></div>
+    <p class="note" id="ch-base"></p>
+
+    <h3>交叉驗證每一折的分數</h3>
+    <p class="soft">每個點是 <span id="ch-folds"></span> 折裡的一折，黑色直線是平均。點散得越開，表示換一批人分數就變很多。</p>
+    <div class="seg" role="group" aria-label="交叉驗證圖的指標" id="seg-cv"></div>
+    <div class="ccard wide"><svg class="chart" id="strip" role="img" aria-label="交叉驗證每一折的分數分布"></svg></div>
+
+    <h3>六個分類階層比較：門 → 綱 → 目 → 科 → 屬 → 種</h3>
+    <p class="soft">每一層都用全部特徵的隨機森林（500 棵樹），六層用同一組 <span id="lv-folds"></span> 折交叉驗證。點是平均，上下的線是 ± 1 標準差；黑點是主分析用的屬。</p>
+    <div class="seg" role="group" aria-label="分類階層圖的指標" id="seg-lv"></div>
+    <div class="ccard wide"><svg class="chart" id="lvplot" role="img" aria-label="六個分類階層的隨機森林成績"></svg></div>
+    <p id="lv-summary" style="margin-top:14px"></p>
+    <details><summary>看六個階層的數字</summary><div class="scroll-x"><table id="tbl-lv"></table></div></details>
+
+    <h3>各階層最重要的 10 個菌</h3>
+    <p class="soft">每一層用全部 307 人訓練一次隨機森林，依 Gini 重要性排序。右邊標的是哪一組平均較高。這是描述用的，沒有拿來測試。</p>
+    <div class="seg" role="group" aria-label="分類階層" id="seg-imp"></div>
+    <div class="ccard"><div class="imp" id="imp-lv" style="margin-top:0"></div></div>
+
+    <h3>每個人的交叉驗證預測（out-of-fold）</h3>
+    <p class="soft">第 1 輪 5-fold 交叉驗證裡，每個人剛好當過一次測試資料，這裡列出那一次模型給他的 PD 機率。機率 ≥ 0.5 判成 PD。</p>
+    <div class="seg" role="group" aria-label="篩選" id="seg-oof"></div>
+    <p class="note" id="oof-note" style="margin-top:0"></p>
+    <div class="oofwrap"><table id="tbl-oof"></table></div>
+    <div class="presets"><button type="button" id="oof-csv">下載 CSV</button></div>
+  </div>
+</section>
+
+<section class="band" id="check">
+  <canvas class="bg" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <h2>公式檢查：JavaScript 和 R 算出一樣的答案</h2>
+    <p class="soft">網頁載入時，把測試集 <span id="c-n"></span> 人的豐度丟進 JavaScript 模型，和 R 存下來的機率逐一比對。</p>
+    <div class="check" id="check-cards"></div>
+  </div>
+</section>
+
+<section class="band" id="limits">
+  <canvas class="bg" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <h2>限制：這是能分群的訊號，不是診斷工具</h2>
+    <div class="limits">
+      <div><b>只有一個族群</b>資料來自同一篇日本研究，沒有外部資料驗證。PD2 是同一批人，不能當外部驗證。</div>
+      <div><b>分得出來，但不準到能用</b>交叉驗證最好的 AUC 是 <span id="l-auc"></span>，特異度只有 <span id="l-spec"></span>，Control 常被誤判成 PD。</div>
+      <div><b>類別不平衡</b>PD 約佔 62%，模型容易偏向猜 PD。這份報告沒有調整門檻或重新抽樣，之後可以試。</div>
+      <div><b>相對豐度是組成資料</b>一個屬變多，其他屬比例就變少（compositional data）。拉桿時其他屬不會自動調整，某些組合在真實樣品中不一定存在。</div>
+      <div><b>預測模型只用屬</b>分類階層比較中種的 AUC 略高，但只有約 <span id="l-spname"></span> 的 OTU 有種名，16S 對種的判定也不可靠，所以預測模型仍用屬。同一屬裡不同種的作用可能不同。</div>
+      <div><b>沒有校正年齡和性別</b>PD1 的年齡和性別欄位全部是課程 repo 依論文的組別分布模擬的，不是每個人的真實紀錄，所以這份報告沒有做年齡性別平衡或混雜因子（confounder）的模型比較。</div>
+      <div><b>相關不等於因果</b>模型只學到哪些菌的豐度和分組有關。藥物、飲食、便秘等因素都可能影響菌相，這份資料沒有這些欄位，無法排除。</div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="sources">
+  <canvas class="bg" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <h2>資料來源</h2>
+    <p class="soft">這份報告用到的資料和工具，都可以從下面的出處查到。</p>
+    <ul class="src">
+      <li><span class="k">課程資料（直接使用）</span><b>16s-microbiome-ml-practice</b>，陳宏霖老師的課程 repo，版本 <code>086cfba</code>（2026-10-22）。用到 <code>data/machine_learning/PD1_ml_table.csv</code>（屬相對豐度，主分析與互動預測）和 <code>data/phyloseq/PD1/otu_table.tsv</code>、<code>taxonomy.tsv</code>（分類階層比較），三個檔案都沒有修改。<br><a href="https://github.com/hunglinchen2003/16s-microbiome-ml-practice">github.com/hunglinchen2003/16s-microbiome-ml-practice</a></li>
+      <li><span class="k">原始研究</span>Nishiwaki et al. 2020, <i>Mov Disord</i>. PMID 32557853。帕金森氏症病人與健康對照的糞便 16S rRNA 定序。依課程 repo 的說明，樣品名稱開頭的 F / I / O 是福岡、岩手、岡山，沒有字母的是名古屋。</li>
+      <li><span class="k">原始定序資料</span>BioProject PRJDB8639（Microbiota for Parkinson's disease，Illumina MiSeq）。每個樣品的 run 編號（DRR…）和 BioSample 編號（SAMD…）都在課程 repo 的 <code>data/phyloseq/PD1/sample_data_public.tsv</code>。<br><a href="https://www.ncbi.nlm.nih.gov/bioproject/PRJDB8639">www.ncbi.nlm.nih.gov/bioproject/PRJDB8639</a></li>
+      <li><span class="k">資料整理方式（課程 repo）</span><code>scripts/prepare_datasets.py</code> 把 OTU 彙總成屬；<code>scripts/generate_clinical_data.R</code> 換算相對豐度、只留至少 10% 樣品看得到的屬，並產生 <code>Sim_</code> 開頭的模擬血液數值。本報告不使用 <code>Sim_</code>、年齡與性別欄位。</li>
+      <li><span class="k">分析工具</span>R Core Team (2024). <i>R: A Language and Environment for Statistical Computing</i>. R Foundation for Statistical Computing, Vienna, Austria. <a href="https://www.R-project.org/">www.R-project.org</a><br>Liaw A, Wiener M (2002). Classification and Regression by randomForest. <i>R News</i>, 2(3), 18–22. <a href="https://CRAN.R-project.org/doc/Rnews/">CRAN.R-project.org/doc/Rnews</a><br>Ooms J (2014). The jsonlite Package: A Practical and Consistent Mapping Between JSON Data and R Objects. arXiv:1403.2805. <a href="https://arxiv.org/abs/1403.2805">arxiv.org/abs/1403.2805</a><br>Oksanen J, Simpson G, Blanchet F, et al. (2022). <i>vegan: Community Ecology Package</i>. R package version 2.6-4. <a href="https://CRAN.R-project.org/package=vegan">CRAN.R-project.org/package=vegan</a></li>
+      <li><span class="k">本報告的程式與輸出</span><code>analysis/train_models.R</code>（主分析）、<code>analysis/taxonomy_levels.R</code>（分類階層比較）、<code>analysis/diversity_abundance.R</code>（多樣性與豐度比較）、<code>analysis/build_page.R</code>（產生網頁）；結果在 <code>output/</code>。網頁上所有數字和圖都由這些檔案算出，沒有手動填寫。</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" id="versions">
+  <canvas class="bg" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <h2>重現方式與版本</h2>
+    <div class="cols">
+      <div>
+        <pre>Rscript analysis/train_models.R     # 訓練與評估，輸出 output/results.json
+Rscript analysis/taxonomy_levels.R  # 六個分類階層比較，輸出 output/taxonomy_levels.json
+Rscript analysis/diversity_abundance.R  # 多樣性與豐度比較，輸出 output/diversity.json
+Rscript analysis/build_page.R       # 把結果和模型嵌進 index.html</pre>
+        <p class="note">網頁是單一 HTML 檔，資料、模型與圖表都在檔案裡，不需要網路或其他套件。</p>
+      </div>
+      <div class="scroll-x"><table id="tbl-ver"></table></div>
+    </div>
+  </div>
+</section>
+
+<footer class="band">
+  <canvas class="bg" aria-hidden="true"></canvas>
+  <div class="wrap">資料：課程 repo 16s-microbiome-ml-practice（PD1_ml_table.csv）；原始研究 Nishiwaki et al. 2020。本網頁為課堂期末作業，模型結果不具臨床診斷用途。</div>
+</footer>
+
+<script>
+const R = /*__RESULTS_JSON__*/null;
+const L = /*__LEVELS_JSON__*/null;
+const D = /*__DIVERSITY_JSON__*/null;
+{
+// ---------- 小工具 ----------
+const $ = id => document.getElementById(id);
+const fmt = (x, d = 3) => Number(x).toFixed(d);
+const pct = (x, d = 1) => (100 * x).toFixed(d) + "%";
+const genusPct = x => (100 * x).toFixed(3) + "%";
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const MODEL_NOTE = {
+  "Baseline": "全部猜 PD",
+  "LR-teacher": "課程範例 8 屬",
+  "LR-top10": "10 屬，取 log",
+  "RF-all": "全部屬",
+  "RF-top10": "10 屬"
+};
+const METRICS = [["accuracy", "準確率"], ["balanced_accuracy", "平衡準確率"], ["sensitivity", "敏感度"], ["specificity", "特異度"], ["auc", "AUC"]];
+const cv = Object.fromEntries(R.cv_mean.map(r => [r.model, r]));
+const cvsd = Object.fromEntries(R.cv_sd.map(r => [r.model, r]));
+const hold = Object.fromEntries(R.holdout.map(r => [r.model, r]));
+const nonBase = R.cv_mean.filter(r => r.model !== "Baseline");
+const best = nonBase.reduce((a, b) => (b.auc > a.auc ? b : a));
+
+// ---------- 模型（和 R 相同的算法） ----------
+function predictRF(x) {
+  let pdVotes = 0;
+  for (const t of R.rf.trees) {
+    let node = 0;                               // R 的節點從 1 起算，這裡用 0 起算
+    while (t.l[node] !== 0) {
+      node = (x[t.v[node] - 1] <= t.s[node] ? t.l[node] : t.r[node]) - 1;
+    }
+    if (t.p[node] === 2) pdVotes++;             // 類別 2 = "1" = PD
+  }
+  return { votes: pdVotes, prob: pdVotes / R.rf.trees.length };
+}
+function predictLR(x) {
+  let z = R.lr.intercept;
+  for (let i = 0; i < x.length; i++) z += R.lr.coef[i] * Math.log10(x[i] + R.lr.pseudo);
+  return 1 / (1 + Math.exp(-z));
+}
+
+// ---------- 首屏 ----------
+function hero() {
+  $("k-auc").textContent = fmt(best.auc, 2);
+  $("k-acc").textContent = fmt(best.accuracy, 2);
+  $("k-base").textContent = fmt(cv["Baseline"].accuracy, 2);
+  $("k-spec").textContent = fmt(best.specificity, 2);
+  const rows = [...R.cv_mean].sort((a, b) => b.auc - a.auc);
+  $("hero-bars").innerHTML = rows.map(r => `
+    <div class="brow">
+      <div class="lab"><b>${esc(r.model)}</b><small>${MODEL_NOTE[r.model]}</small></div>
+      <div class="trk" title="AUC ${fmt(r.auc)} ± ${fmt(cvsd[r.model].auc)}">
+        <div class="fill${r.model === best.model ? " hi" : ""}" style="width:${(100 * r.auc).toFixed(1)}%"></div>
+        <div class="tick" style="left:50%"></div>
+      </div>
+      <div class="v">${fmt(r.auc, 2)}</div>
+    </div>`).join("");
+}
+
+// ---------- 文字與表格 ----------
+function fillText() {
+  const d = R.dataset;
+  $("t-n").textContent = d.n; $("t-pd").textContent = d.n_pd; $("t-ctrl").textContent = d.n_control; $("t-genus").textContent = d.n_genus;
+  $("d-pdpct").textContent = pct(d.n_pd / d.n);
+  $("m-train").textContent = d.n_train; $("m-test").textContent = d.n_test; $("m-genus").textContent = d.n_genus;
+  $("m-folds").textContent = R.cv_folds; $("r-folds").textContent = R.cv_folds; $("r-ntest").textContent = d.n_test;
+  $("p-train").textContent = d.n_train; $("c-n").textContent = R.check.length;
+  $("r-summary").textContent =
+    `所有模型都比 baseline 好，但幅度有限。交叉驗證中 AUC 最高的是 ${best.model}（${fmt(best.auc)}），` +
+    `準確率 ${fmt(best.accuracy)}，baseline 是 ${fmt(cv["Baseline"].accuracy)}。` +
+    `把課程範例的 8 個屬換成重要性前 10 名並取 log，羅吉斯迴歸的 AUC 從 ${fmt(cv["LR-teacher"].auc)} 提高到 ${fmt(cv["LR-top10"].auc)}。` +
+    `只用 10 個屬的隨機森林（AUC ${fmt(cv["RF-top10"].auc)}）和用全部 ${d.n_genus} 個屬的版本差距不大，所以網頁用 10 個屬的精簡版。` +
+    `共同的弱點是特異度偏低：健康對照常被判成 PD。`;
+  $("l-auc").textContent = fmt(best.auc);
+  $("l-spec").textContent = fmt(Math.min(...nonBase.map(r => r.specificity)), 2) + "–" + fmt(Math.max(...nonBase.map(r => r.specificity)), 2);
+}
+
+function metricTable(el, rows, sd) {
+  const top = {};
+  for (const [k] of METRICS) top[k] = Math.max(...rows.filter(r => r.model !== "Baseline").map(r => r[k]));
+  el.innerHTML = "<thead><tr><th>模型</th>" + METRICS.map(m => `<th>${m[1]}</th>`).join("") + "</tr></thead><tbody>" +
+    rows.map(r => `<tr><td><b>${esc(r.model)}</b> <span class="soft">${MODEL_NOTE[r.model]}</span></td>` +
+      METRICS.map(([k]) => {
+        const isTop = r.model !== "Baseline" && Math.abs(r[k] - top[k]) < 1e-12;
+        return `<td${isTop ? ' class="best"' : ""}>${fmt(r[k])}${sd ? ` <span class="sd">± ${fmt(sd[r.model][k])}</span>` : ""}</td>`;
+      }).join("") + "</tr>").join("") + "</tbody>";
+}
+
+function genusTable() {
+  $("tbl-genus").innerHTML = "<thead><tr><th>屬</th><th>PD</th><th>Control</th><th>較高</th><th>p</th></tr></thead><tbody>" +
+    R.slider.map(s => {
+      const hi = s.median_pd > s.median_control ? '<span class="pd">PD</span>' : (s.median_pd < s.median_control ? '<span class="ctrl">Control</span>' : "相同");
+      return `<tr><td>${esc(s.name)}</td><td>${genusPct(s.median_pd)}</td><td>${genusPct(s.median_control)}</td><td>${hi}</td><td>${s.wilcox_p.toExponential(1)}</td></tr>`;
+    }).join("") + "</tbody>";
+  $("tbl-coef").innerHTML = `<thead><tr><th>項目</th><th>係數</th></tr></thead><tbody><tr><td>截距 b0</td><td>${fmt(R.lr.intercept, 4)}</td></tr>` +
+    R.top.map((g, i) => `<tr><td>${esc(g)}</td><td>${fmt(R.lr.coef[i], 4)}</td></tr>`).join("") + "</tbody>";
+}
+
+function importance() {
+  const top = new Set(R.top), max = Math.max(...R.importance.map(r => r.value));
+  $("imp").innerHTML = R.importance.map((r, i) => `
+    <div class="brow">
+      <div class="lab">${i + 1}. ${esc(r.name)}</div>
+      <div class="trk" title="Gini 重要性 ${fmt(r.value)}"><div class="fill${top.has(r.name) ? " hi" : ""}" style="width:${(100 * r.value / max).toFixed(1)}%"></div></div>
+      <div class="v">${fmt(r.value, 2)}</div>
+    </div>`).join("");
+}
+
+// ---------- 互動預測 ----------
+const inputs = [];
+const toValue = (s, t) => s.max * t * t;                   // 拉桿位置 t∈[0,1] → 豐度（平方刻度）
+const toPos = (s, v) => Math.sqrt(Math.min(v, s.max) / s.max);
+const presetBtns = ["pre-all", "pre-pd", "pre-ctrl", "pre-rand"].map($);
+function press(btn) { presetBtns.forEach(b => b.setAttribute("aria-pressed", b === btn ? "true" : "false")); }
+
+function buildSliders() {
+  $("sliders").innerHTML = R.slider.map((s, i) => `
+    <div class="srow">
+      <label for="g${i}" title="${esc(s.name)}">${esc(s.name)}</label>
+      <input type="range" id="g${i}" min="0" max="1" step="0.001">
+      <div class="val" id="gv${i}"></div>
+    </div>`).join("");
+  R.slider.forEach((s, i) => {
+    const inp = $("g" + i);
+    inp.addEventListener("input", () => { $("sample-note").textContent = ""; press(null); update(); });
+    inputs.push({ inp, val: $("gv" + i), s, override: null });
+  });
+}
+function currentX() {
+  return inputs.map(o => {
+    if (o.override !== null && Math.abs(toPos(o.s, o.override) - Number(o.inp.value)) < 0.0006) return o.override;
+    o.override = null;
+    return toValue(o.s, Number(o.inp.value));
+  });
+}
+function setX(values) {
+  inputs.forEach((o, i) => { o.inp.value = toPos(o.s, values[i]); o.override = values[i]; });
+  update();
+}
+function render(prefix, prob, detail) {
+  const isPD = prob >= 0.5;
+  $(prefix + "-verdict").innerHTML = isPD ? '<span class="pd">傾向 PD</span>' : '<span class="ctrl">傾向 Control</span>';
+  $(prefix + "-detail").textContent = detail;
+  $(prefix + "-bar").style.width = (100 * prob).toFixed(1) + "%";
+  return isPD;
+}
+function update() {
+  const x = currentX();
+  inputs.forEach((o, i) => { o.val.textContent = genusPct(x[i]); });
+  const rf = predictRF(x), lr = predictLR(x);
+  const a = render("rf", rf.prob, `PD ${rf.votes} 票 / Control ${R.rf.trees.length - rf.votes} 票`);
+  const b = render("lr", lr, `P(PD) = ${fmt(lr)}`);
+  $("agree").textContent = a === b
+    ? `兩個模型意見一致：${a ? "傾向 PD" : "傾向 Control"}。`
+    : "兩個模型意見不同，表示這組數值落在模型不確定的區域。";
+}
+function initPredict() {
+  buildSliders();
+  ["pre-all", "pre-pd", "pre-ctrl"].forEach(id => $(id).addEventListener("click", e => {
+    const k = e.currentTarget.dataset.preset;
+    setX(R.slider.map(s => s[k]));
+    $("sample-note").textContent = "";
+    press(e.currentTarget);
+  }));
+  $("pre-rand").addEventListener("click", e => {
+    const c = R.check[Math.floor(Math.random() * R.check.length)];
+    setX(c.x);
+    press(e.currentTarget);
+    const g = c.group === "PD" ? "pd" : "ctrl";
+    $("sample-note").innerHTML = `樣品 ${esc(c.id)}，真實分組 <b class="${g}">${esc(c.group)}</b>。超過拉桿上限（99 百分位）的值會停在最右邊，但預測用的是原始數值。`;
+  });
+  setX(R.slider.map(s => s.median_all));
+  press($("pre-all"));
+}
+
+// ---------- 公式檢查 ----------
+function formulaCheck() {
+  const n = R.check.length, card = (name, maxDiff, agree, accJS, accR) => `
+    <div>
+      <div class="soft">${name}</div>
+      <div class="st ${maxDiff < 1e-9 ? "ok" : "warn"}">${maxDiff < 1e-9 ? "完全一致" : "有差異"}</div>
+      <dl>
+        <dt>最大機率差（JS − R）</dt><dd>${maxDiff.toExponential(1)}</dd>
+        <dt>判斷相同</dt><dd>${agree} / ${n}</dd>
+        <dt>JavaScript 準確率</dt><dd>${fmt(accJS)}</dd>
+        <dt>R 準確率</dt><dd>${fmt(accR)}</dd>
+      </dl>
+    </div>`;
+  let mLR = 0, mRF = 0, aLR = 0, aRF = 0, cLR = 0, cRF = 0;
+  for (const c of R.check) {
+    const lr = predictLR(c.x), rf = predictRF(c.x).prob, y = c.group === "PD";
+    mLR = Math.max(mLR, Math.abs(lr - c.p_lr)); mRF = Math.max(mRF, Math.abs(rf - c.p_rf));
+    if ((lr >= 0.5) === (c.p_lr >= 0.5)) aLR++;
+    if ((rf >= 0.5) === (c.p_rf >= 0.5)) aRF++;
+    if ((lr >= 0.5) === y) cLR++;
+    if ((rf >= 0.5) === y) cRF++;
+  }
+  $("check-cards").innerHTML = card("RF-top10 隨機森林", mRF, aRF, cRF / n, hold["RF-top10"].accuracy) +
+                               card("LR-top10 羅吉斯迴歸", mLR, aLR, cLR / n, hold["LR-top10"].accuracy);
+}
+
+function versions() {
+  const v = R.versions;
+  $("tbl-ver").innerHTML = "<thead><tr><th>項目</th><th>版本 / 設定</th></tr></thead><tbody>" + [
+    ["R", v.R], ["randomForest", v.randomForest], ["jsonlite", v.jsonlite], ["vegan", D.versions.vegan], ["亂數種子", v.seed],
+    ["資料檔", `PD1_ml_table.csv（${R.dataset.n} 人 × ${R.dataset.n_genus} 屬）`],
+    ["分類階層比較", `PD1 OTU 表，隨機森林 ${L.ntree} 棵樹，${L.folds} 折交叉驗證`],
+    ["多樣性分析", `OTU 表 rarefy 到 ${D.rare_depth} 條讀數，PERMANOVA 999 次置換`],
+    ["網頁", "單一 HTML，原生 JavaScript，無外部套件"]
+  ].map(([a, b]) => `<tr><td>${a}</td><td>${esc(b)}</td></tr>`).join("") + "</tbody>";
+}
+
+// ---------- 圖表（SVG，自己畫，不用外部套件） ----------
+const NS = "http://www.w3.org/2000/svg";
+const svgEl = (tag, attrs, text) => {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+const tip = document.createElement("div");
+tip.className = "tip";
+tip.setAttribute("aria-hidden", "true");
+document.body.appendChild(tip);
+function showTip(text, x, y) {
+  tip.textContent = text;
+  tip.classList.add("on");
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let left = x + 14, top = y - h - 10;
+  if (left + w > innerWidth - 8) left = x - w - 14;
+  if (top < 8) top = y + 16;
+  tip.style.left = Math.max(8, left) + "px";
+  tip.style.top = top + "px";
+}
+const hideTip = () => tip.classList.remove("on");
+addEventListener("scroll", hideTip, { passive: true });
+function bindTips(svg) {
+  svg.addEventListener("pointerover", e => {
+    const t = e.target.closest && e.target.closest("[data-tip]");
+    if (!t) return;
+    const b = t.getBoundingClientRect();
+    showTip(t.getAttribute("data-tip"), b.left + b.width / 2, b.top);
+  });
+  svg.addEventListener("pointerout", e => { if (e.target.closest && e.target.closest("[data-tip]")) hideTip(); });
+}
+function segButtons(el, options, onPick) {
+  el.innerHTML = options.map(([k, name], i) => `<button type="button" data-k="${k}" aria-pressed="${i === 0}">${name}</button>`).join("");
+  el.addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    for (const x of el.querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
+    onPick(b.dataset.k);
+  });
+  onPick(options[0][0]);
+}
+const LEVEL_ZH = { Phylum: "門", Class: "綱", Order: "目", Family: "科", Genus: "屬", Species: "種" };
+const ROC_MODELS = ["LR-teacher", "LR-top10", "RF-all", "RF-top10"];
+const metricName = Object.fromEntries(METRICS);
+
+// ROC：門檻從高到低，每個不同的機率值是一個點
+function rocPoints(prob, y) {
+  const nP = y.filter(v => v === 1).length, nN = y.length - nP;
+  const order = prob.map((p, i) => i).sort((a, b) => prob[b] - prob[a]);
+  const pts = [{ fpr: 0, tpr: 0, t: Infinity, tp: 0, tn: nN }];
+  let tp = 0, fp = 0;
+  for (let i = 0; i < order.length; i++) {
+    const j = order[i];
+    if (y[j] === 1) tp++; else fp++;
+    if (i === order.length - 1 || prob[order[i + 1]] !== prob[j]) {
+      pts.push({ fpr: fp / nN, tpr: tp / nP, t: prob[j], tp, tn: nN - fp });
+    }
+  }
+  return { pts, nP, nN };
+}
+
+function rocCharts() {
+  const y = R.holdout_pred.y, P = R.holdout_pred.prob;
+  const curves = Object.fromEntries(ROC_MODELS.map(m => [m, rocPoints(P[m], y)]));
+  const W = 260, H = 236, x0 = 38, x1 = 250, y0 = 206, y1 = 10;
+  const sx = v => x0 + v * (x1 - x0), sy = v => y0 - v * (y0 - y1);
+  const path = pts => pts.map((p, i) => (i ? "L" : "M") + sx(p.fpr).toFixed(1) + " " + sy(p.tpr).toFixed(1)).join("");
+  const host = $("roc");
+  host.innerHTML = "";
+  for (const m of ROC_MODELS) {
+    const card = document.createElement("div");
+    card.className = "ccard";
+    card.innerHTML = `<h4>${esc(m)}</h4><div class="m">${MODEL_NOTE[m]}</div>`;
+    const svg = svgEl("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${m} 的 ROC 曲線，AUC ${fmt(hold[m].auc)}` });
+    for (const v of [0, .5, 1]) {
+      svg.appendChild(svgEl("line", { class: "ax", x1: x0, x2: x1, y1: sy(v), y2: sy(v) }));
+      svg.appendChild(svgEl("line", { class: "ax", x1: sx(v), x2: sx(v), y1: y0, y2: y1 }));
+      svg.appendChild(svgEl("text", { x: x0 - 6, y: sy(v) + 4, "text-anchor": "end" }, v));
+      svg.appendChild(svgEl("text", { x: sx(v), y: y0 + 16, "text-anchor": "middle" }, v));
+    }
+    svg.appendChild(svgEl("text", { x: (x0 + x1) / 2, y: H - 1, "text-anchor": "middle" }, "1 − 特異度"));
+    svg.appendChild(svgEl("text", { x: 10, y: (y0 + y1) / 2, "text-anchor": "middle", transform: `rotate(-90 10 ${(y0 + y1) / 2})` }, "敏感度"));
+    svg.appendChild(svgEl("line", { class: "ref", x1: sx(0), y1: sy(0), x2: sx(1), y2: sy(1) }));
+    for (const o of ROC_MODELS) if (o !== m) svg.appendChild(svgEl("path", { class: "ghost", d: path(curves[o].pts) }));
+    const pts = curves[m].pts;
+    svg.appendChild(svgEl("path", { class: "area", d: path(pts) + `L${sx(1)} ${sy(0)}Z` }));
+    svg.appendChild(svgEl("path", { class: "main", d: path(pts) }));
+    svg.appendChild(svgEl("text", { class: "lbl", x: x1 - 4, y: y0 - 10, "text-anchor": "end" }, "AUC " + fmt(hold[m].auc)));
+    const hov = svgEl("circle", { class: "hov", r: 5, cx: -99, cy: -99 });
+    svg.appendChild(hov);
+    const hit = svgEl("rect", { x: x0, y: y1, width: x1 - x0, height: y0 - y1, fill: "transparent" });
+    svg.appendChild(hit);
+    hit.addEventListener("pointermove", e => {
+      const b = svg.getBoundingClientRect(), k = W / b.width;
+      const px = (e.clientX - b.left) * k, py = (e.clientY - b.top) * k;
+      let best = pts[0], bd = Infinity;
+      for (const p of pts) {
+        const d = (sx(p.fpr) - px) ** 2 + (sy(p.tpr) - py) ** 2;
+        if (d < bd) { bd = d; best = p; }
+      }
+      hov.setAttribute("cx", sx(best.fpr)); hov.setAttribute("cy", sy(best.tpr));
+      const n = curves[m];
+      const th = best.t === Infinity ? "門檻高於所有機率（全判 Control）" : `機率 ≥ ${fmt(best.t)} 判成 PD`;
+      showTip(`${m}\n${th}\n敏感度 ${fmt(best.tpr, 2)}（PD 抓到 ${best.tp}/${n.nP}）\n特異度 ${fmt(1 - best.fpr, 2)}（Control 判對 ${best.tn}/${n.nN}）`,
+        b.left + sx(best.fpr) / k, b.top + sy(best.tpr) / k);
+    });
+    hit.addEventListener("pointerleave", () => { hideTip(); hov.setAttribute("cx", -99); });
+    card.appendChild(svg);
+
+    // 混淆矩陣：門檻 0.5，和 R 的 metrics() 一樣
+    let tp = 0, fn = 0, fp = 0, tn = 0;
+    P[m].forEach((p, i) => {
+      const pd = p >= 0.5;
+      if (y[i] === 1) pd ? tp++ : fn++; else pd ? fp++ : tn++;
+    });
+    const cell = (n, row, ok) => {
+      const share = row ? n / row : 0, mix = Math.round(share * 75);
+      const ink = share > .5 ? "var(--bg)" : "var(--ink)";
+      return `<div class="c" style="background:color-mix(in srgb,var(--ink) ${mix}%,var(--card));color:${ink}" title="${ok ? "判對" : "判錯"}"><b>${n}</b>${pct(share, 0)}</div>`;
+    };
+    const cm = document.createElement("div");
+    cm.className = "cm";
+    cm.setAttribute("role", "table");
+    cm.setAttribute("aria-label", `${m} 的混淆矩陣`);
+    cm.innerHTML = `<div class="h"></div><div class="h">判成 PD</div><div class="h">判成 Control</div>` +
+      `<div class="h pd">真實 PD</div>${cell(tp, tp + fn, true)}${cell(fn, tp + fn, false)}` +
+      `<div class="h ctrl">真實 Control</div>${cell(fp, fp + tn, false)}${cell(tn, fp + tn, true)}`;
+    card.appendChild(cm);
+    host.appendChild(card);
+  }
+  const nP = curves["RF-all"].nP, nN = curves["RF-all"].nN;
+  $("ch-ntest").textContent = y.length;
+  $("ch-base").textContent = `測試集有 PD ${nP} 人、Control ${nN} 人。Baseline 全部猜 PD，${nP} 人判對、${nN} 位 Control 全錯，ROC 就是那條對角虛線。`;
+}
+
+// 交叉驗證每一折：橫向點圖
+function stripChart(metric) {
+  const svg = $("strip");
+  const models = R.cv_mean.map(r => r.model);
+  const vals = R.cv_each.map(r => r[metric]);
+  const lo = Math.max(0, Math.floor((Math.min(...vals) - .02) * 20) / 20), hi = Math.min(1, Math.ceil((Math.max(...vals) + .02) * 20) / 20);
+  const W = 680, rowH = 44, top = 14, x0 = 118, x1 = 620, H = top + models.length * rowH + 30;
+  const sx = v => x0 + (v - lo) / (hi - lo) * (x1 - x0);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = "";
+  const yb = top + models.length * rowH;
+  for (let v = lo; v <= hi + 1e-9; v += .05) {
+    svg.appendChild(svgEl("line", { class: "ax", x1: sx(v), x2: sx(v), y1: top - 4, y2: yb }));
+    svg.appendChild(svgEl("text", { x: sx(v), y: yb + 18, "text-anchor": "middle" }, v.toFixed(2)));
+  }
+  models.forEach((m, r) => {
+    const cy = top + r * rowH + rowH / 2;
+    svg.appendChild(svgEl("text", { class: "lbl", x: 0, y: cy + 4 }, m));
+    const rows = R.cv_each.filter(d => d.model === m);
+    rows.forEach((d, i) => {
+      const jy = cy + ((i % 5) - 2) * 4.5;
+      const t = `${m}｜第 ${d.repeat_id} 輪第 ${d.fold} 折\n${metricName[metric]} ${fmt(d[metric])}`;
+      svg.appendChild(svgEl("circle", { class: "hit", cx: sx(d[metric]), cy: jy, r: 8, "data-tip": t }));
+      svg.appendChild(svgEl("circle", { class: "dot", cx: sx(d[metric]), cy: jy, r: 4.5 }));
+    });
+    const mean = cv[m][metric];
+    svg.appendChild(svgEl("line", { class: "mean", x1: sx(mean), x2: sx(mean), y1: cy - 14, y2: cy + 14 }));
+    svg.appendChild(svgEl("text", { class: "val", x: x1 + 10, y: cy + 4 }, fmt(mean, 2)));
+  });
+  svg.setAttribute("aria-label", `交叉驗證每一折的${metricName[metric]}分布`);
+}
+
+// 六個分類階層：點 ± 標準差
+function levelChart(metric) {
+  const svg = $("lvplot"), lv = L.levels;
+  const sdKey = metric + "_sd";
+  const ref = metric === "auc" ? .5 : cv["Baseline"].accuracy;
+  const lo = .45, hi = .9;
+  const W = 680, H = 300, x0 = 44, x1 = 670, y0 = 236, y1 = 12;
+  const step = (x1 - x0) / lv.length, sx = i => x0 + step * (i + .5), sy = v => y0 - (v - lo) / (hi - lo) * (y0 - y1);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = "";
+  for (let v = .5; v <= hi + 1e-9; v += .1) {
+    svg.appendChild(svgEl("line", { class: "ax", x1: x0, x2: x1, y1: sy(v), y2: sy(v) }));
+    svg.appendChild(svgEl("text", { x: x0 - 8, y: sy(v) + 4, "text-anchor": "end" }, v.toFixed(1)));
+  }
+  svg.appendChild(svgEl("line", { class: "ref", x1: x0, x2: x1, y1: sy(ref), y2: sy(ref) }));
+  svg.appendChild(svgEl("text", { x: x1, y: sy(ref) - 6, "text-anchor": "end" }, metric === "auc" ? "AUC 0.5 = 亂猜" : `全猜 PD ${fmt(ref, 2)}`));
+  lv.forEach((d, i) => {
+    const m = d[metric], s = d[sdKey], x = sx(i);
+    svg.appendChild(svgEl("line", { class: "whisk", x1: x, x2: x, y1: sy(Math.min(hi, m + s)), y2: sy(Math.max(lo, m - s)) }));
+    for (const v of [m + s, m - s]) if (v < hi && v > lo) svg.appendChild(svgEl("line", { class: "whisk", x1: x - 6, x2: x + 6, y1: sy(v), y2: sy(v) }));
+    const tipText = `${LEVEL_ZH[d.level]} ${d.level}，${d.n_features} 個特徵\n${metricName[metric]} ${fmt(m)} ± ${fmt(s)}`;
+    svg.appendChild(svgEl("circle", { class: "pt" + (d.level === "Genus" ? " hi" : ""), cx: x, cy: sy(m), r: 7, "data-tip": tipText }));
+    svg.appendChild(svgEl("text", { class: "val", x: x + 12, y: sy(m) + 4 }, fmt(m, 3)));
+    svg.appendChild(svgEl("text", { class: "lbl", x, y: y0 + 22, "text-anchor": "middle" }, `${LEVEL_ZH[d.level]} ${d.level}`));
+    svg.appendChild(svgEl("text", { x, y: y0 + 40, "text-anchor": "middle" }, `${d.n_features} 個特徵`));
+  });
+  svg.setAttribute("aria-label", `六個分類階層的${metricName[metric]}，平均加減一個標準差`);
+}
+
+function levelText() {
+  const lv = L.levels, by = Object.fromEntries(lv.map(d => [d.level, d]));
+  const bestLv = lv.reduce((a, b) => (b.auc > a.auc ? b : a)), worstLv = lv.reduce((a, b) => (b.auc < a.auc ? b : a));
+  const sdAvg = lv.reduce((a, d) => a + d.auc_sd, 0) / lv.length;
+  const sp = L.species;
+  $("lv-folds").textContent = L.folds;
+  $("lv-summary").textContent =
+    `AUC 最高的是${LEVEL_ZH[bestLv.level]}（${fmt(bestLv.auc)}），最低的是${LEVEL_ZH[worstLv.level]}（${fmt(worstLv.auc)}，${worstLv.n_features} 個特徵）。` +
+    `屬和種只差 ${fmt(by.Species.auc - by.Genus.auc)}，比一折和一折之間的標準差（平均約 ${fmt(sdAvg, 2)}）小很多，看不出明確差別。` +
+    `種層級要小心：只有 ${pct(sp.otu_named_share)} 的 OTU 有種名，留下的 ${sp.features} 個特徵中 ${sp.named_features} 個是真的種名，平均只佔每個樣品 ${pct(sp.named_read_share)} 的序列，其餘是「某屬未分類」。` +
+    `這組 ${L.folds} 折和上面主分析的折不同，所以屬層級的 AUC（${fmt(by.Genus.auc)}）和 RF-all 的 ${fmt(cv["RF-all"].auc)} 會差一點。`;
+  $("l-spname").textContent = pct(sp.otu_named_share, 0);
+  $("tbl-lv").innerHTML = "<thead><tr><th>階層</th><th>特徵數</th><th>準確率</th><th>AUC</th><th>敏感度</th><th>特異度</th></tr></thead><tbody>" +
+    lv.map(d => `<tr><td>${LEVEL_ZH[d.level]} ${d.level}</td><td>${d.n_features}</td><td>${fmt(d.accuracy)} <span class="sd">± ${fmt(d.accuracy_sd)}</span></td>` +
+      `<td>${fmt(d.auc)} <span class="sd">± ${fmt(d.auc_sd)}</span></td><td>${fmt(d.sensitivity)}</td><td>${fmt(d.specificity)}</td></tr>`).join("") + "</tbody>";
+}
+
+// ---------- 菌相概況 ----------
+const GROUPS = [["pd", "PD", 1], ["ctrl", "Control", 0]];
+const quant = (a, q) => { const s = [...a].sort((x, y) => x - y), i = (s.length - 1) * q, lo = Math.floor(i); return s[lo] + (s[Math.ceil(i)] - s[lo]) * (i - lo); };
+const jitter = i => (((i * 2654435761) >>> 0) % 1000) / 1000 - .5;   // 固定的抖動，重新整理位置不變
+const shortName = n => (n.length > 30 ? n.slice(0, 29) + "…" : n);
+const pText = p => (p < .001 ? "< 0.001" : fmt(p, 3));
+
+function boxPlot(host, key, title) {
+  const vals = D.alpha[key], y = D.y;
+  const W = 320, H = 250, x0 = 48, x1 = 310, y0 = 210, y1 = 12;
+  const all = vals, lo = Math.min(...all), hi = Math.max(...all), pad = (hi - lo) * .05;
+  const sy = v => y0 - (v - (lo - pad)) / (hi - lo + 2 * pad) * (y0 - y1);
+  const card = document.createElement("div");
+  card.className = "ccard";
+  const st = D.alpha.stats.find(s => s.index === key);
+  card.innerHTML = `<h4>${title}</h4><div class="m">Wilcoxon p = ${pText(st.p)}</div>`;
+  const svg = svgEl("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, role: "img",
+    "aria-label": `${title}：PD 中位數 ${fmt(st.median_pd, 2)}，Control 中位數 ${fmt(st.median_control, 2)}` });
+  const ticks = 5, stepV = (hi - lo) / ticks;
+  for (let t = 0; t <= ticks; t++) {
+    const v = lo + t * stepV;
+    svg.appendChild(svgEl("line", { class: "ax", x1: x0, x2: x1, y1: sy(v), y2: sy(v) }));
+    svg.appendChild(svgEl("text", { x: x0 - 6, y: sy(v) + 4, "text-anchor": "end" }, key === "shannon" ? v.toFixed(1) : Math.round(v)));
+  }
+  GROUPS.forEach(([cls, name, g], gi) => {
+    const v = vals.filter((_, i) => y[i] === g);
+    const cx = x0 + (x1 - x0) * (gi === 0 ? .3 : .72), bw = 56;
+    v.forEach((val, i) => svg.appendChild(svgEl("circle", { class: "jit g-" + cls, cx: cx + jitter(i + gi * 997) * 80, cy: sy(val), r: 3 })));
+    const q1 = quant(v, .25), q3 = quant(v, .75), med = quant(v, .5), iqr = q3 - q1;
+    const wlo = Math.min(...v.filter(x => x >= q1 - 1.5 * iqr)), whi = Math.max(...v.filter(x => x <= q3 + 1.5 * iqr));
+    svg.appendChild(svgEl("line", { class: "whisk", x1: cx, x2: cx, y1: sy(whi), y2: sy(q3) }));
+    svg.appendChild(svgEl("line", { class: "whisk", x1: cx, x2: cx, y1: sy(q1), y2: sy(wlo) }));
+    const box = svgEl("rect", { class: "box", x: cx - bw / 2, y: sy(q3), width: bw, height: Math.max(1, sy(q1) - sy(q3)), rx: 4,
+      "data-tip": `${name}（${v.length} 人）\n中位數 ${fmt(med, 2)}\n四分位距 ${fmt(q1, 2)}–${fmt(q3, 2)}` });
+    box.style.fill = "transparent";
+    svg.appendChild(box);
+    svg.appendChild(svgEl("line", { class: "med", x1: cx - bw / 2, x2: cx + bw / 2, y1: sy(med), y2: sy(med) }));
+    svg.appendChild(svgEl("text", { class: "lbl", x: cx, y: y0 + 22, "text-anchor": "middle" }, name));
+    svg.appendChild(svgEl("text", { x: cx, y: y0 + 38, "text-anchor": "middle" }, "中位數 " + (key === "shannon" ? fmt(med, 2) : Math.round(med))));
+  });
+  card.appendChild(svg);
+  host.appendChild(card);
+  bindTips(svg);
+}
+
+function pcoaChart(idx) {
+  const b = D.beta[idx], svg = $("pcoa"), y = D.y;
+  const W = 680, H = 400, x0 = 54, x1 = 670, y0 = 360, y1 = 10;
+  const ext = a => { const lo = Math.min(...a), hi = Math.max(...a), p = (hi - lo) * .06; return [lo - p, hi + p]; };
+  const [ax0, ax1] = ext(b.pc1), [ay0, ay1] = ext(b.pc2);
+  const sx = v => x0 + (v - ax0) / (ax1 - ax0) * (x1 - x0), sy = v => y0 - (v - ay0) / (ay1 - ay0) * (y0 - y1);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = "";
+  svg.appendChild(svgEl("line", { class: "ax", x1: x0, x2: x1, y1: sy(0), y2: sy(0) }));
+  svg.appendChild(svgEl("line", { class: "ax", x1: sx(0), x2: sx(0), y1: y1, y2: y0 }));
+  svg.appendChild(svgEl("text", { x: (x0 + x1) / 2, y: H - 8, "text-anchor": "middle" }, `PCoA1（${pct(b.var1)}）`));
+  svg.appendChild(svgEl("text", { x: 14, y: (y0 + y1) / 2, "text-anchor": "middle", transform: `rotate(-90 14 ${(y0 + y1) / 2})` }, `PCoA2（${pct(b.var2)}）`));
+  // 先畫 Control 再畫 PD，兩組各自的中心用大一點的菱形標出
+  [["ctrl", 0, "Control"], ["pd", 1, "PD"]].forEach(([cls, g, name]) => {
+    let mx = 0, my = 0, n = 0;
+    b.pc1.forEach((v, i) => {
+      if (y[i] !== g) return;
+      mx += v; my += b.pc2[i]; n++;
+      svg.appendChild(svgEl("circle", { class: "pp g-" + cls, cx: sx(v), cy: sy(b.pc2[i]), r: 4.5,
+        "data-tip": `${R.oof.id[i]}｜${name}\nPCoA1 ${fmt(v)}，PCoA2 ${fmt(b.pc2[i])}` }));
+    });
+    mx /= n; my /= n;
+    const cx = sx(mx), cy = sy(my);
+    svg.appendChild(svgEl("path", { class: "g-" + cls, d: `M${cx} ${cy - 10}L${cx + 10} ${cy}L${cx} ${cy + 10}L${cx - 10} ${cy}Z`,
+      stroke: "var(--ink)", "stroke-width": 2, "data-tip": `${name} 的中心` }));
+  });
+  $("beta-stats").innerHTML =
+    `<div><b>${fmt(b.permanova_r2 * 100, 1)}%</b>分組能解釋的差異（PERMANOVA R²）</div>` +
+    `<div><b>${pText(b.permanova_p)}</b>PERMANOVA p（999 次置換）</div>` +
+    `<div><b>${pText(b.betadisper_p)}</b>兩組分散程度差異 p（betadisper）</div>` +
+    `<div><b>${pct(b.var1 + b.var2)}</b>前兩軸合計解釋的變異</div>`;
+  $("beta-note").textContent =
+    `用 ${b.method} 距離，PD 和 Control 的菌相有統計上的差別（p = ${pText(b.permanova_p)}），但分組只解釋 ${fmt(b.permanova_r2 * 100, 1)}% 的個體差異，圖上兩組的點大量重疊。` +
+    (b.betadisper_p < .05 ? `betadisper 也顯著（p = ${pText(b.betadisper_p)}），表示兩組的分散程度不同，PERMANOVA 的顯著有一部分可能來自分散程度，不只是中心位置不同。` : "");
+}
+
+function abundanceChart(level) {
+  const a = D.abundance.find(x => x.level === level), svg = $("abund"), t = a.top;
+  const rowH = 38, top = 8, x0 = 236, x1 = 600, W = 680, H = top + t.name.length * rowH + 28;
+  const max = Math.max(...t.mean_pd, ...t.mean_control), sx = v => x0 + v / max * (x1 - x0);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = "";
+  const yb = top + t.name.length * rowH;
+  const stepPct = max > .2 ? .1 : max > .05 ? .02 : .01;
+  for (let v = 0; v <= max + 1e-9; v += stepPct) {
+    svg.appendChild(svgEl("line", { class: "ax", x1: sx(v), x2: sx(v), y1: top, y2: yb }));
+    svg.appendChild(svgEl("text", { x: sx(v), y: yb + 18, "text-anchor": "middle" }, Math.round(v * 100) + "%"));
+  }
+  t.name.forEach((n, i) => {
+    const cy = top + i * rowH;
+    const star = t.q[i] < .05 ? "★ " : "";
+    svg.appendChild(svgEl("text", { class: "name", x: x0 - 10, y: cy + 21, "text-anchor": "end", "data-tip": n }, star + shortName(n)));
+    [["pd", t.mean_pd[i], 6], ["ctrl", t.mean_control[i], 19]].forEach(([cls, v, off]) => {
+      const w = Math.max(1, sx(v) - x0);
+      svg.appendChild(svgEl("rect", { class: "g-" + cls, x: x0, y: cy + off, width: w, height: 12, rx: 3,
+        "data-tip": `${n}\n${cls === "pd" ? "PD" : "Control"} 平均 ${pct(v, 2)}\nq = ${pText(t.q[i])}` }));
+      svg.appendChild(svgEl("text", { x: x0 + w + 6, y: cy + off + 10 }, pct(v, v < .01 ? 2 : 1)));
+    });
+  });
+  $("ab-note").textContent = `${LEVEL_ZH[level]}層級共 ${a.n_taxa} 個分類，BH 校正後 q < 0.05 的有 ${a.n_sig} 個，其中 ${a.n_sig_pd_higher} 個在 PD 組較高、${a.n_sig - a.n_sig_pd_higher} 個在 Control 組較高。`;
+  const g = a.sig;
+  $("tbl-sig").innerHTML = g.name.length
+    ? "<thead><tr><th>分類</th><th>PD 平均</th><th>Control 平均</th><th>較高</th><th>q</th></tr></thead><tbody>" +
+      g.name.map((n, i) => `<tr><td>${esc(n)}</td><td>${pct(g.mean_pd[i], 3)}</td><td>${pct(g.mean_control[i], 3)}</td><td>${g.mean_pd[i] > g.mean_control[i] ? '<span class="pd">PD</span>' : '<span class="ctrl">Control</span>'}</td><td>${g.q[i].toExponential(1)}</td></tr>`).join("") + "</tbody>"
+    : "<tbody><tr><td>這一層沒有 q &lt; 0.05 的分類</td></tr></tbody>";
+  svg.setAttribute("aria-label", `${LEVEL_ZH[level]}層級平均豐度最高的 10 個分類，PD 與 Control 比較`);
+}
+
+function explore() {
+  const ob = D.alpha.stats.find(s => s.index === "observed"), sh = D.alpha.stats.find(s => s.index === "shannon");
+  const bc = D.beta[0], ge = D.abundance.find(a => a.level === "Genus");
+  $("ex-lede").textContent =
+    `兩組的 alpha 多樣性沒有明顯差別（Observed p = ${pText(ob.p)}，Shannon p = ${pText(sh.p)}）。` +
+    `整體菌相組成有統計上的差別，但分組只解釋約 ${fmt(bc.permanova_r2 * 100, 1)}% 的個體差異。` +
+    `差別集中在部分菌：屬層級 ${ge.n_taxa} 個屬裡，有 ${ge.n_sig} 個在兩組間有差異（q < 0.05）。`;
+  $("ex-depth").textContent = `每個樣品 ${D.depth.min.toLocaleString()} 到 ${D.depth.max.toLocaleString()} 條讀數，兩組中位數差不多，p = ${pText(D.depth.p)}`;
+  $("ex-rare").textContent = D.rare_depth.toLocaleString();
+  boxPlot($("alpha"), "observed", "Observed（OTU 數）");
+  boxPlot($("alpha"), "shannon", "Shannon index");
+  segButtons($("seg-beta"), D.beta.map((b, i) => [String(i), b.method]), k => pcoaChart(Number(k)));
+  bindTips($("pcoa"));
+  segButtons($("seg-ab"), Object.keys(LEVEL_ZH).map(l => [l, `${LEVEL_ZH[l]} ${l}`]), abundanceChart);
+  bindTips($("abund"));
+}
+
+// ---------- 各階層最重要的菌 ----------
+function importanceLevel(level) {
+  const m = L.importance.find(x => x.level === level), max = Math.max(...m.value);
+  $("imp-lv").innerHTML = m.name.map((n, i) => {
+    const hiPD = m.mean_pd[i] > m.mean_control[i];
+    return `<div class="brow">
+      <div class="lab" title="${esc(n)}">${i + 1}. ${esc(shortName(n))}<small>${hiPD ? '<span class="pd">PD 較高</span>' : '<span class="ctrl">Control 較高</span>'}（${pct(m.mean_pd[i], 2)} vs ${pct(m.mean_control[i], 2)}）</small></div>
+      <div class="trk" title="Gini 重要性 ${fmt(m.value[i])}"><div class="fill" style="width:${(100 * m.value[i] / max).toFixed(1)}%"></div></div>
+      <div class="v">${fmt(m.value[i], 2)}</div>
+    </div>`;
+  }).join("");
+}
+
+// ---------- out-of-fold 預測表 ----------
+function oofRows() {
+  const o = R.oof;
+  return o.id.map((id, i) => ({ id, group: o.group[i], fold: o.fold[i], rf: o.rf_all[i], lr: o.lr_top10[i] }));
+}
+function oofTable(filter) {
+  const rows = oofRows();
+  const wrongRF = r => (r.rf >= .5) !== (r.group === "PD");
+  const shown = filter === "wrong" ? rows.filter(wrongRF) : filter === "fp" ? rows.filter(r => r.group === "Control" && r.rf >= .5) : rows;
+  const nWrong = rows.filter(wrongRF).length;
+  $("oof-note").textContent = `RF-all 在這一輪判錯 ${nWrong} / ${rows.length} 人；目前列出 ${shown.length} 人。`;
+  $("tbl-oof").innerHTML = "<thead><tr><th>樣品</th><th>真實分組</th><th>折</th><th>RF-all P(PD)</th><th>LR-top10 P(PD)</th><th>RF-all 判斷</th></tr></thead><tbody>" +
+    shown.map(r => {
+      const ok = !wrongRF(r);
+      return `<tr><td>${esc(r.id)}</td><td class="${r.group === "PD" ? "pd" : "ctrl"}">${esc(r.group)}</td><td>${r.fold}</td><td>${fmt(r.rf)}</td><td>${fmt(r.lr)}</td><td class="${ok ? "" : "wrong"}">${ok ? "對" : "錯"}</td></tr>`;
+    }).join("") + "</tbody>";
+}
+function oofCSV() {
+  const lines = ["SampleID,Group,fold,RF_all_prob_PD,LR_top10_prob_PD"]
+    .concat(oofRows().map(r => [r.id, r.group, r.fold, r.rf, r.lr].join(",")));
+  const blob = new Blob([lines.join("\n") + "\n"], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "PD1_oof_predictions.csv";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function charts() {
+  rocCharts();
+  $("ch-folds").textContent = R.cv_folds;
+  segButtons($("seg-cv"), [["auc", "AUC"], ["accuracy", "準確率"], ["sensitivity", "敏感度"], ["specificity", "特異度"]], stripChart);
+  segButtons($("seg-lv"), [["auc", "AUC"], ["accuracy", "準確率"]], levelChart);
+  levelText();
+  bindTips($("strip"));
+  bindTips($("lvplot"));
+  segButtons($("seg-imp"), Object.keys(LEVEL_ZH).map(l => [l, `${LEVEL_ZH[l]} ${l}`]), importanceLevel);
+  segButtons($("seg-oof"), [["all", "全部"], ["wrong", "只看 RF-all 判錯的"], ["fp", "Control 被判成 PD"]], oofTable);
+  $("oof-csv").addEventListener("click", oofCSV);
+  explore();
+}
+
+hero();
+fillText();
+metricTable($("tbl-cv"), R.cv_mean, cvsd);
+metricTable($("tbl-holdout"), R.holdout, null);
+genusTable();
+importance();
+initPredict();
+formulaCheck();
+versions();
+charts();
+}
+
+{
+// ---------- 3D 細菌動畫（純 canvas，自己做的透視投影，不用外部套件） ----------
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const rnd = (a, b) => a + Math.random() * (b - a);
+// 每段的配色：[亮面, 暗面]
+const PALETTES = {
+  hero:     [["#5fe0c8", "#0f7f70"], ["#ffb07a", "#b9471a"], ["#7cb8ff", "#1f5fb8"], ["#ffe07a", "#b88a00"], ["#f5a3c7", "#b0417a"]],
+  predict:  [["#5fe0c8", "#0f7f70"], ["#8ee6a8", "#1d8a4a"], ["#7fd6e8", "#1b7d93"]],
+  data:     [["#7cb8ff", "#1f5fb8"], ["#9fc4ff", "#3557c4"], ["#7fd6e8", "#1b7d93"]],
+  methods:  [["#b9a4ff", "#5b3fc4"], ["#f5a3c7", "#b0417a"], ["#9fc4ff", "#3557c4"]],
+  results:  [["#ffb07a", "#b9471a"], ["#ffd27a", "#b87a00"], ["#f5a3c7", "#b0417a"]],
+  check:    [["#ffe07a", "#b88a00"], ["#8ee6a8", "#1d8a4a"], ["#ffb07a", "#b9471a"]],
+  limits:   [["#f5a3c7", "#b0417a"], ["#ff9a9a", "#b83a3a"], ["#b9a4ff", "#5b3fc4"]],
+  versions: [["#a9b8c6", "#4b5d6e"], ["#7fd6e8", "#1b7d93"], ["#7cb8ff", "#1f5fb8"]],
+  charts:   [["#7fd6e8", "#1b7d93"], ["#5fe0c8", "#0f7f70"], ["#9fc4ff", "#3557c4"]],
+  explore:  [["#b6e07a", "#4f8a1d"], ["#5fe0c8", "#0f7f70"], ["#ffe07a", "#b88a00"]],
+  sources:  [["#e8c98a", "#8a6420"], ["#ffb07a", "#b9471a"], ["#a9b8c6", "#4b5d6e"]],
+  footer:   [["#5fe0c8", "#0f7f70"], ["#7cb8ff", "#1f5fb8"]]
+};
+const parseRGB = str => (str.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
+
+function field(cv, cfg) {
+  if (!cv || !cv.getContext) return { refresh() {} };
+  const ctx = cv.getContext("2d"), host = cv.parentElement;
+  // 瀏覽器不支援 canvas 或觀察器時就不畫，其餘內容照常顯示
+  if (!ctx || typeof ResizeObserver === "undefined" || typeof IntersectionObserver === "undefined") return { refresh() {} };
+  let W = 0, H = 0, bugs = [], mx = 0, my = 0, cam = rnd(0, 6), run = false, last = 0, BG = [13, 33, 41];
+  function makeBugs() {
+    const area = W * H / 1e5;              // 依面積決定數量，長的段落不會太擠或太空
+    const n = Math.max(4, Math.min(cfg.max, Math.round(area * cfg.density * (W < 600 ? .6 : 1))));
+    bugs = Array.from({ length: n }, () => {
+      const kind = Math.random() < 0.5 ? "rod" : (Math.random() < 0.6 ? "coccus" : "spiral");
+      return {
+        kind, c: cfg.colors[Math.floor(Math.random() * cfg.colors.length)],
+        x: rnd(-1.6, 1.6), y: rnd(-1, 1), z: rnd(-1.2, 1.2),
+        vx: rnd(-.04, .04), vy: rnd(-.03, .03), vz: rnd(-.03, .03),
+        a: rnd(0, Math.PI * 2), va: rnd(-.4, .4),          // 平面上的方向
+        tilt: rnd(0, Math.PI), vt: rnd(-.5, .5),           // 朝鏡頭傾斜的角度（3D 縮短效果）
+        len: rnd(.09, .16), r: rnd(.025, .04), chain: 1 + Math.floor(Math.random() * 3),
+        flag: Math.random() < .45, ph: rnd(0, 6)
+      };
+    });
+  }
+  function size() {
+    const b = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, cfg.dpr);
+    const changed = Math.abs(b.width - W) > 40 || Math.abs(b.height - H) > 40;
+    W = b.width; H = b.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    BG = cfg.bg || parseRGB(getComputedStyle(host).backgroundColor);
+    if (!bugs.length || changed) makeBugs();
+  }
+  // 3D → 2D：繞 Y 軸轉 cam，再做透視投影。長段落用寬度決定比例，細菌大小才一致
+  function project(x, y, z) {
+    const c = Math.cos(cam), s = Math.sin(cam);
+    const X = x * c + z * s, Z = -x * s + z * c + 3.2, k = 3.2 / Z;
+    return { sx: W / 2 + (X + mx * .25 * (3.2 - Z)) * (W / 3.4) * k,      // 左右散布看寬度
+             sy: H / 2 + (y + my * .18 * (3.2 - Z)) * (H / 2.3) * k,      // 上下散布看高度
+             f: Math.max(700, Math.min(W, 1400)) * cfg.scale / Z, Z };      // 大小只看寬度，手機上也不會太小
+  }
+  const mix = (hex, t) => {           // 往背景色混，越遠越淡（景深霧）
+    const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    return `rgb(${Math.round(r + (BG[0] - r) * t)},${Math.round(g + (BG[1] - g) * t)},${Math.round(b + (BG[2] - b) * t)})`;
+  };
+  function sphere(x, y, rad, c, fog) {
+    const g = ctx.createRadialGradient(x - rad * .35, y - rad * .4, rad * .1, x, y, rad);
+    g.addColorStop(0, mix("#ffffff", .25 + fog * .7)); g.addColorStop(.35, mix(c[0], fog)); g.addColorStop(1, mix(c[1], fog));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+  }
+  function draw(t) {
+    ctx.clearRect(0, 0, W, H);
+    const list = bugs.map(b => ({ b, p: project(b.x, b.y, b.z) })).sort((u, v) => v.p.Z - u.p.Z);
+    for (const { b, p } of list) {
+      const fog = Math.max(0, Math.min(.85, (p.Z - 2.2) / 2.4));
+      const rad = b.r * p.f, L = b.len * p.f * Math.abs(Math.cos(b.tilt)) + rad * .2;
+      const dx = Math.cos(b.a), dy = Math.sin(b.a);
+      if (cfg.shadow) {                 // 落在背景上的淡影子
+        ctx.fillStyle = "rgba(0,0,0,.18)";
+        ctx.beginPath(); ctx.ellipse(p.sx + rad * .6, p.sy + rad * 1.2, L / 2 + rad, rad * .7, b.a, 0, Math.PI * 2); ctx.fill();
+      }
+      if (b.flag) {                     // 鞭毛：會擺動的細線
+        ctx.strokeStyle = mix(b.c[0], Math.min(.9, fog + .35)); ctx.lineWidth = Math.max(1, rad * .12);
+        ctx.beginPath();
+        for (let i = 0; i <= 24; i++) {
+          const u = i / 24, d = L / 2 + rad + u * L * 1.4, w = Math.sin(u * 9 - t * 6 + b.ph) * rad * .5 * u;
+          const px = p.sx - dx * d - dy * w, py = p.sy - dy * d + dx * w;
+          i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+        }
+        ctx.stroke();
+      }
+      if (b.kind === "rod") {           // 桿菌：圓頭圓柱，垂直方向漸層做出立體感
+        const g = ctx.createLinearGradient(p.sx + dy * rad, p.sy - dx * rad, p.sx - dy * rad, p.sy + dx * rad);
+        g.addColorStop(0, mix("#ffffff", .3 + fog * .6)); g.addColorStop(.3, mix(b.c[0], fog)); g.addColorStop(1, mix(b.c[1], fog));
+        ctx.strokeStyle = g; ctx.lineCap = "round"; ctx.lineWidth = rad * 2;
+        ctx.beginPath(); ctx.moveTo(p.sx - dx * L / 2, p.sy - dy * L / 2); ctx.lineTo(p.sx + dx * L / 2, p.sy + dy * L / 2); ctx.stroke();
+      } else if (b.kind === "coccus") { // 球菌：1–3 顆連成一串
+        for (let i = 0; i < b.chain; i++) {
+          const o = (i - (b.chain - 1) / 2) * rad * 1.7 * Math.abs(Math.cos(b.tilt) * .6 + .4);
+          sphere(p.sx + dx * o, p.sy + dy * o, rad * 1.05, b.c, fog);
+        }
+      } else {                          // 螺旋菌
+        ctx.strokeStyle = mix(b.c[0], fog); ctx.lineCap = "round"; ctx.lineWidth = rad * .9;
+        ctx.beginPath();
+        for (let i = 0; i <= 40; i++) {
+          const u = i / 40 - .5, d = u * L * 2.2, w = Math.sin(u * 14 + t * 2 + b.ph) * rad * 1.2;
+          const px = p.sx + dx * d - dy * w, py = p.sy + dy * d + dx * w;
+          i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+        }
+        ctx.stroke();
+      }
+    }
+  }
+  function step(now) {
+    if (!run) return;
+    const t = now / 1000, dt = Math.min(.05, last ? t - last : 0); last = t;
+    cam += dt * cfg.spin;
+    for (const b of bugs) {
+      b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.a += b.va * dt; b.tilt += b.vt * dt;
+      if (Math.abs(b.x) > 1.8) b.vx *= -1;
+      if (Math.abs(b.y) > 1.15) b.vy *= -1;
+      if (Math.abs(b.z) > 1.4) b.vz *= -1;
+    }
+    draw(t);
+    requestAnimationFrame(step);
+  }
+  const ro = new ResizeObserver(() => { size(); draw(last); });
+  ro.observe(cv);
+  size(); draw(0);
+  if (!still) {
+    // 只有看得到的段落才動，捲出畫面就停
+    const io = new IntersectionObserver(es => {
+      const v = es[0].isIntersecting;
+      if (v && !run) { run = true; last = 0; requestAnimationFrame(step); }
+      if (!v) run = false;
+    });
+    io.observe(cv);
+    host.addEventListener("pointermove", e => {
+      const b = cv.getBoundingClientRect();
+      mx = (e.clientX - b.left) / b.width - .5; my = (e.clientY - b.top) / b.height - .5;
+    });
+  }
+  return { refresh: () => { size(); draw(last); } };
+}
+
+const fields = [field(document.getElementById("microbes"),
+  { colors: PALETTES.hero, density: 6.5, max: 48, scale: .62, dpr: 2, spin: .06, shadow: true, bg: [13, 33, 41] })];
+for (const cv of document.querySelectorAll("canvas.bg")) {
+  const key = cv.parentElement.id || "footer";
+  fields.push(field(cv, { colors: PALETTES[key] || PALETTES.hero, density: 1.6, max: 18, scale: .42, dpr: 1.5, spin: .03, shadow: false }));
+}
+// 主題切換時重新讀底色，景深霧才會跟著變
+const themeMO = new MutationObserver(() => fields.forEach(f => f.refresh()));
+themeMO.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => fields.forEach(f => f.refresh()));
+
+// 卡片跟著滑鼠微微傾斜（3D tilt）
+if (!still && matchMedia("(hover: hover)").matches) {
+  for (const el of document.querySelectorAll(".tilt")) {
+    el.addEventListener("pointermove", e => {
+      const b = el.getBoundingClientRect(), x = (e.clientX - b.left) / b.width - .5, y = (e.clientY - b.top) / b.height - .5;
+      el.style.transform = `perspective(900px) rotateY(${x * 7}deg) rotateX(${-y * 7}deg) translateZ(6px)`;
+    });
+    el.addEventListener("pointerleave", () => { el.style.transform = ""; });
+  }
+}
+}
+</script>
+</body>
+</html>

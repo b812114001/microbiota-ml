@@ -1,0 +1,64 @@
+樣品數: 307  屬數: 206 
+
+Control      PD 
+    116     191 
+訓練: 215 人  測試: 92 人
+
+== 70/30 測試集結果 ==
+           accuracy balanced_accuracy sensitivity specificity   auc
+Baseline      0.620             0.500       1.000       0.000 0.500
+LR-teacher    0.696             0.655       0.825       0.486 0.708
+LR-top10      0.783             0.764       0.842       0.686 0.831
+RF-all        0.772             0.739       0.877       0.600 0.839
+RF-top10      0.750             0.754       0.737       0.771 0.797
+挑出的 10 個屬: g__Extibacter, g__unclassified_Lachnospiraceae, g__Ruthenibacterium, g__Lachnospira, g__Lachnospiraceae_UCG-004, g__Blautia, g__Colidextribacter, g__Family_XIII_AD3011_group, g__Anaerofustis, g__Christensenella 
+CV repeat 1 fold 1 done
+CV repeat 1 fold 2 done
+CV repeat 1 fold 3 done
+CV repeat 1 fold 4 done
+CV repeat 1 fold 5 done
+CV repeat 2 fold 1 done
+CV repeat 2 fold 2 done
+CV repeat 2 fold 3 done
+CV repeat 2 fold 4 done
+CV repeat 2 fold 5 done
+CV repeat 3 fold 1 done
+CV repeat 3 fold 2 done
+CV repeat 3 fold 3 done
+CV repeat 3 fold 4 done
+CV repeat 3 fold 5 done
+
+== 交叉驗證平均 ==
+       model accuracy balanced_accuracy sensitivity specificity   auc
+1   Baseline    0.622             0.500       1.000       0.000 0.500
+2 LR-teacher    0.660             0.609       0.819       0.399 0.702
+3   LR-top10    0.688             0.654       0.793       0.514 0.762
+4     RF-all    0.705             0.659       0.845       0.473 0.782
+5   RF-top10    0.691             0.664       0.775       0.552 0.751
+
+已輸出 output/results.json
+Phylum     13 個特徵 完成
+Class      20 個特徵 完成
+Order      44 個特徵 完成
+Family     69 個特徵 完成
+Genus     206 個特徵 完成
+Species   498 個特徵 完成
+Phylum   acc 0.658 ± 0.054  AUC 0.683 ± 0.065
+Class    acc 0.689 ± 0.049  AUC 0.733 ± 0.075
+Order    acc 0.690 ± 0.054  AUC 0.751 ± 0.068
+Family   acc 0.687 ± 0.055  AUC 0.744 ± 0.066
+Genus    acc 0.705 ± 0.040  AUC 0.775 ± 0.063
+Species  acc 0.716 ± 0.037  AUC 0.791 ± 0.062
+已輸出 output/taxonomy_levels.json
+rarefy 深度: 15569 
+observed  PD 中位數 711.00  Control 750.00  p = 0.324
+shannon   PD 中位數 4.49  Control 4.49  p = 0.279
+Bray-Curtis PCoA1 6.6% PCoA2 5.0%  PERMANOVA R2 0.0133 p 0.001  betadisper p 0.003
+Jaccard     PCoA1 4.3% PCoA2 3.4%  PERMANOVA R2 0.0101 p 0.001  betadisper p 0.012
+Phylum     13 個分類，q < 0.05：3 個（PD 較高 3）
+Class      20 個分類，q < 0.05：5 個（PD 較高 5）
+Order      44 個分類，q < 0.05：16 個（PD 較高 14）
+Family     69 個分類，q < 0.05：32 個（PD 較高 26）
+Genus     206 個分類，q < 0.05：88 個（PD 較高 67）
+Species   498 個分類，q < 0.05：122 個（PD 較高 85）
+已輸出 output/diversity.json
